@@ -4,7 +4,6 @@ import { PDFDocument, degrees } from 'pdf-lib';
 
 const MB=1024*1024;
 const pretty=n=>n<1024?n+' B':n<MB?(n/1024).toFixed(1)+' KB':(n/MB).toFixed(1)+' MB';
-const saveBlob=(blob,name)=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return url;};
 const safeName=name=>name.replace(/\.[^.]+$/,'').replace(/[^a-z0-9_-]/gi,'_').slice(0,80)||'converted';
 const imageTypes=['image/png','image/jpeg','image/webp'];
 const isImage=f=>imageTypes.includes(f.type)||/\.(png|jpe?g|webp)$/i.test(f.name);
@@ -13,19 +12,10 @@ const isPdfFile=f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.p
 export default function App(){
  const [mode,setMode]=useState('image'),[files,setFiles]=useState([]),[format,setFormat]=useState('image/webp');
  const [quality,setQuality]=useState(80),[maxWidth,setMaxWidth]=useState('original'),[pageSize,setPageSize]=useState('a4');
- const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]);
+ const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]),[preview,setPreview]=useState(null);
  const input=useRef(null);
- function addOutput(blob,name){setOutputs(old=>[...old,{blob,name}]);}
- async function downloadOutput(item){
-  const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
-  const inTelegram=Boolean(window.Telegram?.WebApp);
-  if(inTelegram&&navigator.share&&navigator.canShare?.({files:[file]})){
-   try{await navigator.share({files:[file],title:item.name});return;}
-   catch(e){if(e?.name==='AbortError')return;}
-  }
-  const url=saveBlob(item.blob,item.name);
-  if(inTelegram){setStatus('If the download did not start, use Open file to view it and save it from your device menu.');}
- }
+ function addOutput(blob,name){const url=URL.createObjectURL(blob);setOutputs(old=>[...old,{blob,name,url}]);}
+ function clearOutputs(){setPreview(null);setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
  const pdfMode=['merge','split','rotate'].includes(mode), total=useMemo(()=>files.reduce((s,f)=>s+f.size,0),[files]);
  const deviceMemory=navigator.deviceMemory||4;
  const profile=deviceMemory>=8?{image:50,total:200,pdf:100,pdfTotal:300,label:'Higher-memory device'}:deviceMemory>=4?{image:25,total:100,pdf:50,pdfTotal:150,label:'Standard device'}:{image:12,total:50,pdf:25,pdfTotal:75,label:'Memory-conscious mode'};
@@ -72,9 +62,9 @@ export default function App(){
  async function mergePdfs(){if(files.length<2)throw Error('Select at least two PDFs to merge.');const out=await PDFDocument.create();for(let i=0;i<files.length;i++){setStatus('Adding PDF '+(i+1)+' of '+files.length+'…');const doc=await PDFDocument.load(await files[i].arrayBuffer());const pages=await out.copyPages(doc,doc.getPageIndices());pages.forEach(p=>out.addPage(p));}addOutput(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');}
  async function splitPdf(){if(files.length!==1)throw Error('Select one PDF to split.');const src=await PDFDocument.load(await files[0].arrayBuffer());for(let i=0;i<src.getPageCount();i++){setStatus('Exporting page '+(i+1)+' of '+src.getPageCount()+'…');const out=await PDFDocument.create();const [page]=await out.copyPages(src,[i]);out.addPage(page);addOutput(new Blob([await out.save()],{type:'application/pdf'}),safeName(files[0].name)+'_page_'+(i+1)+'.pdf');}}
  async function rotatePdf(){if(files.length!==1)throw Error('Select one PDF to rotate.');const doc=await PDFDocument.load(await files[0].arrayBuffer());doc.getPages().forEach(p=>p.setRotation(degrees((p.getRotation().angle+Number(rotation))%360)));addOutput(new Blob([await doc.save()],{type:'application/pdf'}),safeName(files[0].name)+'_rotated.pdf');}
- async function run(){setBusy(true);setError('');setOutputs([]);setStatus('Starting…');try{if(mode==='image')await convertImages();else if(mode==='image-pdf')await imagesToPdf();else if(mode==='merge')await mergePdfs();else if(mode==='split')await splitPdf();else await rotatePdf();setStatus('Conversion complete. Your files are ready to download.');window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('success');}catch(e){setError(e?.message||'Conversion failed. Try a smaller file.');setStatus('');window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('error');}finally{setBusy(false);}}
+ async function run(){setBusy(true);setError('');clearOutputs();setStatus('Starting…');try{if(mode==='image')await convertImages();else if(mode==='image-pdf')await imagesToPdf();else if(mode==='merge')await mergePdfs();else if(mode==='split')await splitPdf();else await rotatePdf();setStatus('Conversion complete. Your files are ready to download.');window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('success');}catch(e){setError(e?.message||'Conversion failed. Try a smaller file.');setStatus('');window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred?.('error');}finally{setBusy(false);}}
  const oneFile=['split','rotate'].includes(mode);
- function switchMode(next){setMode(next);setFiles([]);setError('');setStatus('');setOutputs([]);}
+ function switchMode(next){setMode(next);setFiles([]);setError('');setStatus('');clearOutputs();}
  return <main className="shell">
   <header className="top"><div className="brandmark"><Files size={23}/></div><div className="brand">FileConverter</div><span className="local-pill"><span/> PRIVATE</span></header>
   <section className="workspace"><div className="section-head"><div><div className="eyebrow">CHOOSE A TOOL</div><h2>What do you need?</h2></div></div>
@@ -94,7 +84,8 @@ export default function App(){
    {mode==='split'&&<p className="pdf-note">Every page is saved as a separate PDF. Large page counts may trigger multiple browser downloads.</p>}
    {error&&<div className="message error"><AlertCircle size={17}/>{error}</div>}{status&&<div className="message success"><CheckCircle2 size={17}/>{status}</div>}
    <button className="convert" disabled={!files.length||busy} onClick={run}>{busy?'Working on your device…':titles[mode]}<ArrowRight size={18}/></button>
-   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><button className="download-button" onClick={()=>downloadOutput(item)}>{window.Telegram?.WebApp?'Save file':'Download'}</button><button className="open-file-button" onClick={()=>{const url=URL.createObjectURL(item.blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);}}>Open</button></div>)}</div>}
+   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><a className="download-button" href={item.url} download={item.name} onClick={()=>setStatus('Download requested: '+item.name+'. If it does not appear, use Open to preview and save it from your device menu.')}>{window.Telegram?.WebApp?'Save file':'Download'}</a><button className="open-file-button" onClick={()=>setPreview(item)}>Open</button></div>)}</div>}
+   {preview&&<div className="preview-panel"><div className="preview-head"><b>Preview: {preview.name}</b><button className="preview-close" onClick={()=>setPreview(null)}>Close</button></div>{preview.blob.type.startsWith('image/')?<img className="preview-image" src={preview.url} alt={preview.name}/>:preview.blob.type==='application/pdf'?<iframe className="preview-frame" src={preview.url} title={preview.name}/>:<p>Preview is not available for this file type. Use the download link above.</p>}<a className="preview-save" href={preview.url} download={preview.name}>Save this file</a></div>}
    <p className="privacy-note"><ShieldCheck size={15}/> Files stay on your device.</p>
   </section>
  </main>;
