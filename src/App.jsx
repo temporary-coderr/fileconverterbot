@@ -18,13 +18,34 @@ export default function App(){
  function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
  async function saveOutput(item){
   const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
-  if(typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})){
-   try{await navigator.share({files:[file],title:item.name});setStatus('Share sheet opened. Choose Save to Files, Downloads, or another destination.');return;}
-   catch(e){if(e?.name==='AbortError')return;}
+  let canShareFile=false;
+  try{canShareFile=typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});}catch{}
+  if(canShareFile){
+   try{
+    await navigator.share({files:[file],title:item.name});
+    setStatus('File shared. Choose a save destination in the share sheet.');
+    return;
+   }catch(e){
+    if(e?.name==='AbortError'){setStatus('Sharing cancelled. Your converted file is still ready.');return;}
+   }
   }
-  const link=document.createElement('a');link.href=item.url;link.download=item.name;link.style.display='none';
-  document.body.appendChild(link);link.click();link.remove();
-  setStatus('Save requested for '+item.name+'. If Telegram does not save it, open this Mini App in your device browser and try again.');
+  // A local Blob URL can be opened without uploading the file. Some mobile browsers
+  // expose their own save/share controls in the file viewer.
+  if(!canShareFile){
+   try{
+    const opened=window.open(item.url,'_blank');
+    if(opened){try{opened.opener=null;}catch{}setStatus('File opened in your browser. Use its save or share option to keep the file.');return;}
+   }catch{}
+  }
+  // Final browser fallback: download the Blob directly.
+  const link=document.createElement('a');
+  link.href=item.url;
+  link.download=item.name;
+  link.style.display='none';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setStatus('Download requested for '+item.name+'. If Telegram blocks it, open this Mini App in your device browser and use Save file again.');
  }
  const pdfMode=['merge','split','rotate'].includes(mode), total=useMemo(()=>files.reduce((s,f)=>s+f.size,0),[files]);
  const deviceMemory=navigator.deviceMemory||4;
