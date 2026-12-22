@@ -85,7 +85,7 @@ export default function App(){
    {mode==='split'&&<p className="pdf-note">Every page is saved as a separate PDF. Large page counts may trigger multiple browser downloads.</p>}
    {error&&<div className="message error"><AlertCircle size={17}/>{error}</div>}{status&&<div className="message success"><CheckCircle2 size={17}/>{status}</div>}
    <button className="convert" disabled={!files.length||busy} onClick={run}>{busy?'Working on your device…':titles[mode]}<ArrowRight size={18}/></button>
-   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> **Ready to download**</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span>{item.name}</span></div><button className="download-button" onClick={()=>downloadOutput(item)}>Download</button></div>)}</div>}
+   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> Ready to download</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span>{item.name}</span></div><button className="download-button" onClick={()=>downloadOutput(item)}>Download</button></div>)}</div>}
    <p className="privacy-note"><ShieldCheck size={15}/> Files stay on your device.</p>
   </section>
  </main>;
