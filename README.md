@@ -1,37 +1,39 @@
 # FileConverterBot — Telegram Mini App
 
-A privacy-first file converter designed to run inside Telegram. Conversion runs in the user's browser/webview; files are not uploaded to an application server.
+Privacy-first file tools designed to run in Telegram's embedded webview. File bytes are processed locally by browser APIs and pdf-lib; this app has no file-upload or server-side conversion endpoint.
 
-## Current MVP
-- Telegram Mini App bootstrap and mobile-first interface
-- Local image conversion: PNG, JPEG, WebP (browser-supported codecs)
-- Local PNG/JPEG/WEBP to PDF conversion (one image per page, with page size/orientation/margin settings; WEBP is locally rasterized to PNG before embedding)\n- Local PDF merge using pdf-lib
-- Drag/drop and multi-file selection
-- No file upload API or server-side conversion endpoint
+## Included tools
+- Image conversion: PNG, JPG/JPEG and WEBP (limited by browser codec support)
+- Image compression/quality control for JPG and WEBP, plus resize by maximum width
+- Images to PDF: A4 or fit-to-image pages
+- Merge multiple PDFs in selected order
+- Split one PDF into one-page PDF files
+- Rotate all pages in a PDF by 90, 180 or 270 degrees
+- Multi-file selection, per-operation progress text and local downloads
+
+## Device-aware file guidance
+The app reads `navigator.deviceMemory` when the browser exposes it and chooses cautious starting limits. Current profiles:
+- Higher-memory (8 GB+ reported): image 50 MB/file and 200 MB total; PDF 100 MB/file and 300 MB total
+- Standard (4–7 GB reported or default): image 25 MB/file and 100 MB total; PDF 50 MB/file and 150 MB total
+- Memory-conscious (under 4 GB reported): image 12 MB/file and 50 MB total; PDF 25 MB/file and 75 MB total
+
+These are suggested safety limits, not a guaranteed maximum. Browser memory reporting is approximate and may be unavailable; actual capacity depends on image dimensions, PDF page count, free RAM, browser/webview and other apps. The app also limits selection to 20 files (single-file tools accept one). Users should try smaller batches if a device struggles.
+
+## Not included yet
+DOCX/XLSX/PPTX conversion, PDF OCR/editing, PDF-to-image export, audio/video transcoding and archive tools are not claimed as supported. These need larger format-specific WebAssembly engines and device testing before being advertised as reliable.
 
 ## Run locally
 ```bash
 npm install
 npm run dev
-```
-
-## Build
-```bash
 npm run build
 ```
-The production output is in `dist/`. Host it on an HTTPS static host (for example GitHub Pages, Cloudflare Pages, or Vercel), then configure the Telegram bot's Main Mini App URL to that address.
 
-## Telegram setup
-1. Create/manage the bot with @BotFather.
-2. Host the built app over HTTPS.
-3. Set the app URL as the bot's Main Mini App URL.
-4. Open the app from the bot's menu button.
-
-The frontend calls Telegram WebApp APIs when available and also works in a normal browser for development.
+Host the production `dist/` folder over HTTPS, then configure the Telegram bot's Main Mini App URL in @BotFather. The Telegram bot process itself needs `BOT_TOKEN` and `MINI_APP_URL` configured separately.
 
 ## Privacy and limitations
-- Selected files are read locally with browser APIs. There is no upload endpoint in this app.
-- Image output depends on the browser's supported canvas encoders.
-- PDF merge is local; password-protected PDFs and malformed PDFs may fail.
-- Very large files can exceed a phone's available memory.
-- Office document conversion (DOCX/XLSX/PPTX) is not part of this initial MVP; faithful conversion needs additional specialized engines and format-specific testing.
+- Selected files are read in the Mini App; there is no application upload endpoint.
+- Browser codec support varies by device.
+- Password-protected PDFs and malformed PDFs may fail to load.
+- Splitting a large PDF may initiate many downloads; browsers can ask the user to allow multiple downloads.
+- This app uses Telegram's embedded webview, which is browser technology inside Telegram; users do not need to leave Telegram for normal use.
