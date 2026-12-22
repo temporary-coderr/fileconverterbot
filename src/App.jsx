@@ -12,10 +12,20 @@ const isPdfFile=f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.p
 export default function App(){
  const [mode,setMode]=useState('image'),[files,setFiles]=useState([]),[format,setFormat]=useState('image/webp');
  const [quality,setQuality]=useState(80),[maxWidth,setMaxWidth]=useState('original'),[pageSize,setPageSize]=useState('a4');
- const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]),[preview,setPreview]=useState(null);
+ const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]);
  const input=useRef(null);
  function addOutput(blob,name){const url=URL.createObjectURL(blob);setOutputs(old=>[...old,{blob,name,url}]);}
- function clearOutputs(){setPreview(null);setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
+ function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
+ async function saveOutput(item){
+  const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
+  if(typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]})){
+   try{await navigator.share({files:[file],title:item.name});setStatus('Share sheet opened. Choose Save to Files, Downloads, or another destination.');return;}
+   catch(e){if(e?.name==='AbortError')return;}
+  }
+  const link=document.createElement('a');link.href=item.url;link.download=item.name;link.style.display='none';
+  document.body.appendChild(link);link.click();link.remove();
+  setStatus('Save requested for '+item.name+'. If Telegram does not save it, open this Mini App in your device browser and try again.');
+ }
  const pdfMode=['merge','split','rotate'].includes(mode), total=useMemo(()=>files.reduce((s,f)=>s+f.size,0),[files]);
  const deviceMemory=navigator.deviceMemory||4;
  const profile=deviceMemory>=8?{image:50,total:200,pdf:100,pdfTotal:300,label:'Higher-memory device'}:deviceMemory>=4?{image:25,total:100,pdf:50,pdfTotal:150,label:'Standard device'}:{image:12,total:50,pdf:25,pdfTotal:75,label:'Memory-conscious mode'};
@@ -84,8 +94,7 @@ export default function App(){
    {mode==='split'&&<p className="pdf-note">Every page is saved as a separate PDF. Large page counts may trigger multiple browser downloads.</p>}
    {error&&<div className="message error"><AlertCircle size={17}/>{error}</div>}{status&&<div className="message success"><CheckCircle2 size={17}/>{status}</div>}
    <button className="convert" disabled={!files.length||busy} onClick={run}>{busy?'Working on your device…':titles[mode]}<ArrowRight size={18}/></button>
-   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><a className="download-button" href={item.url} download={item.name} onClick={()=>setStatus('Download requested: '+item.name+'. If it does not appear, use Open to preview and save it from your device menu.')}>{window.Telegram?.WebApp?'Save file':'Download'}</a><button className="open-file-button" onClick={()=>setPreview(item)}>Open</button></div>)}</div>}
-   {preview&&<div className="preview-panel"><div className="preview-head"><b>Preview: {preview.name}</b><button className="preview-close" onClick={()=>setPreview(null)}>Close</button></div>{preview.blob.type.startsWith('image/')?<img className="preview-image" src={preview.url} alt={preview.name}/>:preview.blob.type==='application/pdf'?<iframe className="preview-frame" src={preview.url} title={preview.name}/>:<p>Preview is not available for this file type. Use the download link above.</p>}<a className="preview-save" href={preview.url} download={preview.name}>Save this file</a></div>}
+   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><button className="download-button" type="button" onClick={()=>saveOutput(item)}>Save file</button></div>)}</div>}
    <p className="privacy-note"><ShieldCheck size={15}/> Files stay on your device.</p>
   </section>
  </main>;
