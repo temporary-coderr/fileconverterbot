@@ -4,7 +4,7 @@ import { PDFDocument, degrees } from 'pdf-lib';
 
 const MB=1024*1024;
 const pretty=n=>n<1024?n+' B':n<MB?(n/1024).toFixed(1)+' KB':(n/MB).toFixed(1)+' MB';
-const saveBlob=(blob,name)=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),5000)};
+const saveBlob=(blob,name)=>{const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.rel='noopener';a.style.display='none';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);return url;};
 const safeName=name=>name.replace(/\.[^.]+$/,'').replace(/[^a-z0-9_-]/gi,'_').slice(0,80)||'converted';
 const imageTypes=['image/png','image/jpeg','image/webp'];
 const isImage=f=>imageTypes.includes(f.type)||/\.(png|jpe?g|webp)$/i.test(f.name);
@@ -16,7 +16,16 @@ export default function App(){
  const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]);
  const input=useRef(null);
  function addOutput(blob,name){setOutputs(old=>[...old,{blob,name}]);}
- function downloadOutput(item){saveBlob(item.blob,item.name);}
+ async function downloadOutput(item){
+  const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
+  const inTelegram=Boolean(window.Telegram?.WebApp);
+  if(inTelegram&&navigator.share&&navigator.canShare?.({files:[file]})){
+   try{await navigator.share({files:[file],title:item.name});return;}
+   catch(e){if(e?.name==='AbortError')return;}
+  }
+  const url=saveBlob(item.blob,item.name);
+  if(inTelegram){setStatus('If the download did not start, use Open file to view it and save it from your device menu.');}
+ }
  const pdfMode=['merge','split','rotate'].includes(mode), total=useMemo(()=>files.reduce((s,f)=>s+f.size,0),[files]);
  const deviceMemory=navigator.deviceMemory||4;
  const profile=deviceMemory>=8?{image:50,total:200,pdf:100,pdfTotal:300,label:'Higher-memory device'}:deviceMemory>=4?{image:25,total:100,pdf:50,pdfTotal:150,label:'Standard device'}:{image:12,total:50,pdf:25,pdfTotal:75,label:'Memory-conscious mode'};
@@ -85,7 +94,7 @@ export default function App(){
    {mode==='split'&&<p className="pdf-note">Every page is saved as a separate PDF. Large page counts may trigger multiple browser downloads.</p>}
    {error&&<div className="message error"><AlertCircle size={17}/>{error}</div>}{status&&<div className="message success"><CheckCircle2 size={17}/>{status}</div>}
    <button className="convert" disabled={!files.length||busy} onClick={run}>{busy?'Working on your device…':titles[mode]}<ArrowRight size={18}/></button>
-   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> Ready to download</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span>{item.name}</span></div><button className="download-button" onClick={()=>downloadOutput(item)}>Download</button></div>)}</div>}
+   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><button className="download-button" onClick={()=>downloadOutput(item)}>{window.Telegram?.WebApp?'Save file':'Download'}</button><button className="open-file-button" onClick={()=>{const url=URL.createObjectURL(item.blob);window.open(url,'_blank','noopener');setTimeout(()=>URL.revokeObjectURL(url),60000);}}>Open</button></div>)}</div>}
    <p className="privacy-note"><ShieldCheck size={15}/> Files stay on your device.</p>
   </section>
  </main>;
