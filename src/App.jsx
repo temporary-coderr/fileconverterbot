@@ -56,7 +56,7 @@ export default function App(){
    let pw=595.28,ph=841.89;if(img.width>img.height)[pw,ph]=[ph,pw];if(pageSize==='fit'){pw=img.width;ph=img.height;}
    const page=pdf.addPage([pw,ph]),scale=Math.min((pw-40)/img.width,(ph-40)/img.height),w=img.width*scale,h=img.height*scale;page.drawImage(img,{x:(pw-w)/2,y:(ph-h)/2,width:w,height:h});
   }
-  saveBlob(new Blob([await pdf.save()],{type:'application/pdf}),'images.pdf');
+  saveBlob(new Blob([await pdf.save()],{type:'application/pdf'}),'images.pdf');
  }
  async function mergePdfs(){if(files.length<2)throw Error('Select at least two PDFs to merge.');const out=await PDFDocument.create();for(let i=0;i<files.length;i++){setStatus('Adding PDF '+(i+1)+' of '+files.length+'…');const doc=await PDFDocument.load(await files[i].arrayBuffer());const pages=await out.copyPages(doc,doc.getPageIndices());pages.forEach(p=>out.addPage(p));}saveBlob(new Blob([await out.save()],{type:'application/pdf'}),'merged.pdf');}
  async function splitPdf(){if(files.length!==1)throw Error('Select one PDF to split.');const src=await PDFDocument.load(await files[0].arrayBuffer());for(let i=0;i<src.getPageCount();i++){setStatus('Exporting page '+(i+1)+' of '+src.getPageCount()+'…');const out=await PDFDocument.create();const [page]=await out.copyPages(src,[i]);out.addPage(page);saveBlob(new Blob([await out.save()],{type:'application/pdf'}),safeName(files[0].name)+'_page_'+(i+1)+'.pdf');}}
