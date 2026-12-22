@@ -20,7 +20,7 @@ export default function App(){
   // Prefer the device's native save picker when the host WebView supports it.
   // This writes the local Blob directly; no file is uploaded or re-downloaded.
   if(!forceBrowserDownload&&typeof window.showSaveFilePicker==='function'){
-   const extension=item.name.match(/\\.[^.]+$/)?.[0];
+   const extension=item.name.match(/\.[^.]+$/)?.[0];
    const options={suggestedName:item.name};
    if(extension&&item.blob.type){
     options.types=[{description:'Converted file',accept:{[item.blob.type]:[extension]}}];
