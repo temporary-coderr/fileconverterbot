@@ -18,40 +18,38 @@ export default function App(){
  function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
  async function saveOutput(item){
   const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
-  setStatus('Opening Android save options…');
-
-  // Reserve a browser tab synchronously from the button tap. If Telegram rejects
-  // the native share request, this tab can still display the local Blob URL.
-  let opened=null;
-  try{opened=window.open('about:blank','_blank');}catch{}
-
   let canShareFile=false;
   try{canShareFile=typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});}catch{}
+
+  // Do not open a tab before navigator.share(): doing so can consume Android's
+  // transient user activation and prevent Telegram's native share sheet opening.
   if(canShareFile){
+   setStatus('Opening Android share options…');
    try{
     await navigator.share({files:[file],title:item.name});
-    try{opened?.close();}catch{}
-    setStatus('Share sheet opened. Choose Save to Files, Downloads, or another destination.');
+    setStatus('Share sheet opened. Choose Downloads, Drive, or another save destination.');
     return;
    }catch(e){
     if(e?.name==='AbortError'){
-     try{opened?.close();}catch{}
      setStatus('Sharing cancelled. Your converted file is still ready.');
      return;
     }
-    // Continue to the local-file viewer fallback below.
+    // Continue to the local browser fallback if native sharing fails.
    }
   }
 
+  // Only reserve a tab when native file sharing is unavailable.
+  let opened=null;
+  try{opened=window.open('about:blank','_blank');}catch{}
   if(opened){
    try{
     opened.location.replace(item.url);
-    setStatus('File opened. Use the Android browser menu or share option to save it.');
+    setStatus('File opened in a browser tab. Use the browser menu to download or share it.');
     return;
    }catch{try{opened.close();}catch{}}
   }
 
-  // Last resort: ask the current WebView to download the local Blob directly.
+  // Last resort: trigger a local Blob download in the current WebView.
   try{
    const link=document.createElement('a');
    link.href=item.url;
@@ -60,9 +58,9 @@ export default function App(){
    document.body.appendChild(link);
    link.click();
    link.remove();
-   setStatus('Download requested for '+item.name+'. If no file appears, Telegram may be blocking local Blob downloads in its WebView.');
+   setStatus('Download requested. If Android shows no save prompt, Telegram may not support saving local files in this WebView.');
   }catch{
-   setStatus('Telegram could not open the local file. Your converted file is still ready in this screen.');
+   setStatus('Android could not open or save this local file. The converted file remains ready on this screen.');
   }
  }
  const pdfMode=['merge','split','rotate'].includes(mode), total=useMemo(()=>files.reduce((s,f)=>s+f.size,0),[files]);
