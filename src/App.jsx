@@ -12,36 +12,13 @@ const isPdfFile=f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.p
 export default function App(){
  const [mode,setMode]=useState('image'),[files,setFiles]=useState([]),[format,setFormat]=useState('image/webp');
  const [quality,setQuality]=useState(80),[maxWidth,setMaxWidth]=useState('original'),[pageSize,setPageSize]=useState('a4');
- const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]),[forceDirectSave,setForceDirectSave]=useState(false);
+ const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]);
  const input=useRef(null);
  function addOutput(blob,name){const url=URL.createObjectURL(blob);setOutputs(old=>[...old,{blob,name,url}]);}
  function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
- function saveOutput(item,event){
-  const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
-  let canShareFile=false;
-  try{canShareFile=typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files:[file]});}catch{}
-
-  // Keep the browser's native anchor download as the fallback. Calling
-  // window.open(blob:) only previews the file; it does not save it.
-  if(!forceDirectSave&&canShareFile){
-   event.preventDefault();
-   setStatus('Opening device share options…');
-   try{
-    Promise.resolve(navigator.share({files:[file],title:item.name})).then(()=>{
-     setStatus('Share sheet closed. Your converted file is still ready.');
-    }).catch(e=>{
-     setForceDirectSave(true);
-     setStatus(e?.name==='AbortError'
-      ?'Sharing cancelled. Tap Save file again to download directly.'
-      :'Device sharing is unavailable. Tap Save file again to download directly.');
-    });
-   }catch{
-    setForceDirectSave(true);
-    setStatus('Device sharing is unavailable. Tap Save file again to download directly.');
-   }
-   return;
-  }
-  setStatus('Download requested for '+item.name+'. Check your browser downloads.');
+ function saveOutput(item){
+  // Leave the anchor's native download action untouched.
+  setStatus('Download started for '+item.name+'. Check your browser downloads.');
  }
  const pdfMode=['merge','split','rotate'].includes(mode), total=useMemo(()=>files.reduce((s,f)=>s+f.size,0),[files]);
  const deviceMemory=navigator.deviceMemory||4;
@@ -111,7 +88,7 @@ export default function App(){
    {mode==='split'&&<p className="pdf-note">Every page is saved as a separate PDF. Large page counts may trigger multiple browser downloads.</p>}
    {error&&<div className="message error"><AlertCircle size={17}/>{error}</div>}{status&&<div className="message success"><CheckCircle2 size={17}/>{status}</div>}
    <button className="convert" disabled={!files.length||busy} onClick={run}>{busy?'Working on your device…':titles[mode]}<ArrowRight size={18}/></button>
-   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><a className="download-button" href={item.url} download={item.name} onClick={e=>saveOutput(item,e)}>Save file</a></div>)}</div>}
+   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><a className="download-button" href={item.url} download={item.name} onClick={()=>saveOutput(item)}>Save file</a></div>)}</div>}
    <p className="privacy-note"><ShieldCheck size={15}/> Files stay on your device.</p>
   </section>
  </main>;
