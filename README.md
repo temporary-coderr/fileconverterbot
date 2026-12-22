@@ -5,7 +5,7 @@ A privacy-first file converter designed to run inside Telegram. Conversion runs 
 ## Current MVP
 - Telegram Mini App bootstrap and mobile-first interface
 - Local image conversion: PNG, JPEG, WebP (browser-supported codecs)
-- Local PDF merge using pdf-lib
+- Local PNG/JPEG/WEBP to PDF conversion (one image per page, with page size/orientation/margin settings; WEBP is locally rasterized to PNG before embedding)\n- Local PDF merge using pdf-lib
 - Drag/drop and multi-file selection
 - No file upload API or server-side conversion endpoint
 
