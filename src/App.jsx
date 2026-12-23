@@ -31,8 +31,21 @@ export default function App(){
     navigator.share({files:[file],title:item.name}).then(()=>{
      setStatus('Sharing finished. If you chose Files or Downloads, your file is saved.');
     }).catch(e=>{
-     if(e?.name==='AbortError')setStatus('Sharing cancelled. Your converted file is still ready.');
-     else setStatus('Android could not open the share panel. Try Save file again or open the app in Chrome.');
+     // Some Telegram Android WebViews report canShare=true but reject share()
+     // before showing the chooser. Fall back to the original local Blob download.
+     setForceBrowserDownload(true);
+     const link=document.createElement('a');
+     link.href=item.url;
+     link.download=item.name;
+     link.style.display='none';
+     document.body.appendChild(link);
+     link.click();
+     link.remove();
+     if(e?.name==='AbortError'){
+      setStatus('Android share panel did not open. Tried the direct device download instead; check Downloads.');
+     }else{
+      setStatus('Android sharing is unavailable. Tried the direct device download instead; check Downloads.');
+     }
     });
     return;
    }
