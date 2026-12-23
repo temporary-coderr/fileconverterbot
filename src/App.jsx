@@ -17,7 +17,28 @@ export default function App(){
  function addOutput(blob,name){const url=URL.createObjectURL(blob);setOutputs(old=>[...old,{blob,name,url}]);}
  function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
  function saveOutput(item,event){
-  // Prefer the device's native save picker when the host WebView supports it.
+  const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
+  const isAndroidTelegram=window.Telegram?.WebApp?.platform==='android'&&!!window.Telegram?.WebApp;
+
+  // Telegram Android: use the Android system share sheet with the local File.
+  // This keeps the file on-device and avoids Telegram WebView's blocked Blob download.
+  if(isAndroidTelegram&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'){
+   let canShareFile=false;
+   try{canShareFile=navigator.canShare({files:[file]});}catch{}
+   if(canShareFile){
+    event.preventDefault();
+    setStatus('Choose Files or Downloads in the Android share panel to save '+item.name+'.');
+    navigator.share({files:[file],title:item.name}).then(()=>{
+     setStatus('Sharing finished. If you chose Files or Downloads, your file is saved.');
+    }).catch(e=>{
+     if(e?.name==='AbortError')setStatus('Sharing cancelled. Your converted file is still ready.');
+     else setStatus('Android could not open the share panel. Try Save file again or open the app in Chrome.');
+    });
+    return;
+   }
+  }
+
+  // Desktop and ordinary browsers retain their existing save-picker/download behavior.
   // This writes the local Blob directly; no file is uploaded or re-downloaded.
   if(!forceBrowserDownload&&typeof window.showSaveFilePicker==='function'){
    const extension=item.name.match(/\.[^.]+$/)?.[0];
