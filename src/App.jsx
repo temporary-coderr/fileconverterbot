@@ -18,7 +18,7 @@ export default function App(){
  function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
  function saveOutput(item,event){
   const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
-  const isAndroidTelegram=window.Telegram?.WebApp?.platform==='android'&&!!window.Telegram?.WebApp;
+  const isAndroidTelegram=!!window.Telegram?.WebApp&&(/Android/i.test(navigator.userAgent)||window.Telegram?.WebApp?.platform==='android');
 
   // Telegram Android: use the Android system share sheet with the local File.
   // This keeps the file on-device and avoids Telegram WebView's blocked Blob download.
