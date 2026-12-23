@@ -12,7 +12,7 @@ const isPdfFile=f=>f.type==='application/pdf'||f.name.toLowerCase().endsWith('.p
 export default function App(){
  const [mode,setMode]=useState('image'),[files,setFiles]=useState([]),[format,setFormat]=useState('image/webp');
  const [quality,setQuality]=useState(80),[maxWidth,setMaxWidth]=useState('original'),[pageSize,setPageSize]=useState('a4');
- const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]),[forceBrowserDownload,setForceBrowserDownload]=useState(false);
+ const [rotation,setRotation]=useState('90'),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[error,setError]=useState(''),[outputs,setOutputs]=useState([]);
  const input=useRef(null);
  function addOutput(blob,name){const url=URL.createObjectURL(blob);setOutputs(old=>[...old,{blob,name,url}]);}
  function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
@@ -32,57 +32,23 @@ export default function App(){
   }
  }
  function saveOutput(item,event){
-  const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
   const isAndroidTelegram=!!window.Telegram?.WebApp&&(/Android/i.test(navigator.userAgent)||window.Telegram?.WebApp?.platform==='android');
 
-  // Android Telegram: first try opening the in-memory file in a new browser tab.
-  // This keeps the Blob local and avoids the unreliable share/save-picker prompts.
+  // Telegram Android cannot reliably download local Blob URLs. Offer an in-WebView
+  // preview attempt, while the separate Open in browser action launches the web app.
   if(isAndroidTelegram){
    event.preventDefault();
    const opened=window.open(item.url,'_blank');
    setStatus(opened
-    ? 'Opened '+item.name+' in a new tab. Use the browser menu to download or save it.'
-    : 'Telegram blocked the file tab. Use Open in browser below, then select the original file and convert again.');
+    ? 'File opened in a new tab. For a direct download, use Open in browser and convert the original file there.'
+    : 'Telegram blocked the file tab. Use Open in browser, then select the original file and convert again.');
    return;
   }
 
-  // Desktop and ordinary browsers retain their existing save-picker/download behavior.
-  // This writes the local Blob directly; no file is uploaded or re-downloaded.
-  if(!forceBrowserDownload&&typeof window.showSaveFilePicker==='function'){
-   const extension=item.name.match(/\.[^.]+$/)?.[0];
-   const options={suggestedName:item.name};
-   if(extension&&item.blob.type){
-    options.types=[{description:'Converted file',accept:{[item.blob.type]:[extension]}}];
-   }
-   let pickerRequest;
-   try{
-    // Invoke before awaiting anything so the user gesture remains valid.
-    pickerRequest=window.showSaveFilePicker(options);
-   }catch(e){
-    setForceBrowserDownload(true);
-    setStatus('Device save picker is unavailable. Tap Save file again to use browser download.');
-    return;
-   }
-   event.preventDefault();
-   setStatus('Choose where to save '+item.name+' on your device…');
-   Promise.resolve(pickerRequest).then(async handle=>{
-    const writable=await handle.createWritable();
-    await writable.write(item.blob);
-    await writable.close();
-    setStatus('Saved '+item.name+' to your selected device location.');
-    setForceBrowserDownload(false);
-   }).catch(e=>{
-    if(e?.name==='AbortError'){
-     setStatus('Save cancelled. Your converted file is still ready.');
-    }else{
-     setForceBrowserDownload(true);
-     setStatus('Device save failed. Tap Save file again to use browser download.');
-    }
-   });
-   return;
-  }
-  // In unsupported browsers, leave the anchor's native download untouched.
-  setStatus('Browser download started for '+item.name+'. Check your Downloads.');
+  // In a regular browser, preserve the anchor's href + download attribute so the
+  // browser performs its native one-tap download. Do not open a preview or show
+  // a second save-picker dialog.
+  setStatus('Download requested for '+item.name+'. Check your browser Downloads.');
  }
  const pdfMode=['merge','split','rotate'].includes(mode), total=useMemo(()=>files.reduce((s,f)=>s+f.size,0),[files]);
  const deviceMemory=navigator.deviceMemory||4;
