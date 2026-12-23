@@ -16,39 +16,34 @@ export default function App(){
  const input=useRef(null);
  function addOutput(blob,name){const url=URL.createObjectURL(blob);setOutputs(old=>[...old,{blob,name,url}]);}
  function clearOutputs(){setOutputs(old=>{old.forEach(item=>URL.revokeObjectURL(item.url));return [];});}
+ function openBrowserVersion(){
+  const appUrl='https://temporary-coderr.github.io/fileconverterbot/';
+  const message='Browser version opened. Select the original file and convert it again there; the current result stays inside Telegram to keep processing private and local.';
+  try{
+   if(window.Telegram?.WebApp?.openLink){
+    window.Telegram.WebApp.openLink(appUrl);
+    setStatus(message);
+    return;
+   }
+   const tab=window.open(appUrl,'_blank','noopener,noreferrer');
+   setStatus(tab?message:'Pop-up blocked. Open '+appUrl+' in your browser.');
+  }catch{
+   setStatus('Open '+appUrl+' in your browser, then select the original file and convert again.');
+  }
+ }
  function saveOutput(item,event){
   const file=new File([item.blob],item.name,{type:item.blob.type||'application/octet-stream'});
   const isAndroidTelegram=!!window.Telegram?.WebApp&&(/Android/i.test(navigator.userAgent)||window.Telegram?.WebApp?.platform==='android');
 
-  // Telegram Android: use the Android system share sheet with the local File.
-  // This keeps the file on-device and avoids Telegram WebView's blocked Blob download.
-  if(isAndroidTelegram&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'){
-   let canShareFile=false;
-   try{canShareFile=navigator.canShare({files:[file]});}catch{}
-   if(canShareFile){
-    event.preventDefault();
-    setStatus('Choose Files or Downloads in the Android share panel to save '+item.name+'.');
-    navigator.share({files:[file],title:item.name}).then(()=>{
-     setStatus('Sharing finished. If you chose Files or Downloads, your file is saved.');
-    }).catch(e=>{
-     // Some Telegram Android WebViews report canShare=true but reject share()
-     // before showing the chooser. Fall back to the original local Blob download.
-     setForceBrowserDownload(true);
-     const link=document.createElement('a');
-     link.href=item.url;
-     link.download=item.name;
-     link.style.display='none';
-     document.body.appendChild(link);
-     link.click();
-     link.remove();
-     if(e?.name==='AbortError'){
-      setStatus('Android share panel did not open. Tried the direct device download instead; check Downloads.');
-     }else{
-      setStatus('Android sharing is unavailable. Tried the direct device download instead; check Downloads.');
-     }
-    });
-    return;
-   }
+  // Android Telegram: first try opening the in-memory file in a new browser tab.
+  // This keeps the Blob local and avoids the unreliable share/save-picker prompts.
+  if(isAndroidTelegram){
+   event.preventDefault();
+   const opened=window.open(item.url,'_blank');
+   setStatus(opened
+    ? 'Opened '+item.name+' in a new tab. Use the browser menu to download or save it.'
+    : 'Telegram blocked the file tab. Use Open in browser below, then select the original file and convert again.');
+   return;
   }
 
   // Desktop and ordinary browsers retain their existing save-picker/download behavior.
@@ -157,7 +152,9 @@ export default function App(){
    {mode==='split'&&<p className="pdf-note">Every page is saved as a separate PDF. Large page counts may trigger multiple browser downloads.</p>}
    {error&&<div className="message error"><AlertCircle size={17}/>{error}</div>}{status&&<div className="message success"><CheckCircle2 size={17}/>{status}</div>}
    <button className="convert" disabled={!files.length||busy} onClick={run}>{busy?'Working on your device…':titles[mode]}<ArrowRight size={18}/></button>
-   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><a className="download-button" href={item.url} download={item.name} onClick={e=>saveOutput(item,e)}>Save file</a></div>)}</div>}
+   {outputs.length>0&&<div className="downloads"><div className="download-heading"><CheckCircle2 size={19}/> {outputs.length} file{outputs.length===1?'':'s'} ready</div>{outputs.map((item,i)=><div className="download-row" key={item.name+i}><div className="download-name"><FileText size={18}/><span><b>{item.name}</b><small>{pretty(item.blob.size)} · {item.blob.type||'File'}</small></span></div><a className="download-button" href={item.url} download={item.name} onClick={e=>saveOutput(item,e)}>{window.Telegram?.WebApp&&/Android/i.test(navigator.userAgent)?'Open file':'Save file'}</a></div>)}
+    {window.Telegram?.WebApp&&<div className="format-control"><p className="pdf-note"><Smartphone size={16}/> Having trouble inside Telegram? Open the browser version. For privacy, the converted file is not uploaded or transferred; select the original file and convert it again in your browser.</p><button className="download-button" type="button" onClick={openBrowserVersion}>Open in browser</button></div>}
+   </div>}
    <p className="privacy-note"><ShieldCheck size={15}/> Files stay on your device.</p>
   </section>
  </main>;
